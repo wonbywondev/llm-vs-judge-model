@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLM vs 판정 모델</title>
+<meta name="description" content="광고 문구 30개를 같은 질문과 같은 선택지로 LLM과 판정 모델 셋에게 물어, 어떤 문구를 AI가 처리하고 어떤 문구를 사람이 볼지 나눠 봅니다.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{--ink:#16181d;--ink2:#3a3e46;--muted:#62666e;--faint:#b9b5ac;--line:#d9d5cc;--paper:#f7f5f0;--card:#fff;--pick:#fff1b8;
+  --c0:#8b9099;--c1:#7c3aed;--c2:#b45309;--c3:#2563eb;
+  --sans:"Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#26282d;overflow:hidden}
+body{font-family:var(--sans);color:var(--ink);font-weight:500;word-break:keep-all;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+#stage{position:absolute;left:50%;top:50%;width:1600px;height:900px;transform-origin:center center;background:var(--paper)}
+.main{position:absolute;left:44px;top:28px;width:1214px;bottom:30px;display:flex;flex-direction:column}
+.side{position:absolute;left:1290px;top:28px;width:270px;bottom:30px;display:flex;flex-direction:column;gap:12px}
+.head{display:flex;align-items:baseline;gap:18px;height:40px}
+h1{font-size:28px;font-weight:800;letter-spacing:-.01em;white-space:nowrap}
+.head .about{margin-left:auto;font-size:16px;font-weight:700;color:var(--ink2);white-space:nowrap}
+.thr{display:flex;align-items:center;gap:14px;margin-top:16px;min-height:46px;font-size:20px;font-weight:800;flex-wrap:wrap}
+.seg{display:inline-flex;border:2px solid var(--ink);border-radius:999px;overflow:hidden}
+.seg button{border:0;background:none;font:inherit;font-size:19px;font-weight:800;padding:6px 15px;cursor:pointer;color:var(--ink);font-variant-numeric:tabular-nums}
+.seg button.on{background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 3px var(--ink)}
+.thr .hint{font-size:18px;font-weight:600;color:var(--ink2)}
+.legend{display:flex;gap:22px;margin-top:10px;font-size:17px;font-weight:700;color:var(--ink2);align-items:center;flex-wrap:wrap}
+.legend .pct{margin-left:auto;color:var(--ink);font-weight:800}
+.dot{display:inline-block;width:13px;height:13px;border-radius:50%;background:var(--c);flex:none}
+.legend .dot{margin-right:7px;vertical-align:0}
+.k0{--c:var(--c0)}.k1{--c:var(--c1)}.k2{--c:var(--c2)}.k3{--c:var(--c3)}
+.body{flex:1;min-height:0;margin-top:14px;position:relative}
+.guide{font-size:18px;font-weight:700;color:var(--ink);margin-bottom:10px;line-height:1.45}
+.list{display:grid;grid-template-columns:1fr 1fr;column-gap:36px;grid-auto-rows:minmax(38px,auto);font-size:17px;line-height:1.3}
+.list div{display:flex;align-items:center;border-bottom:1px solid var(--line);padding:4px 0}
+.list .n{color:var(--muted);font-weight:700;font-variant-numeric:tabular-nums;width:38px;flex:none;font-size:15px}
+.wait{font-size:20px;font-weight:800;color:var(--ink);margin-bottom:10px}
+.lanes{display:grid;grid-template-columns:1fr 1.15fr 1fr;column-gap:30px;height:100%}
+.lane{border-top:3px solid var(--ink);padding-top:10px;min-width:0;overflow-y:auto}
+.lane.human{box-shadow:inset 0 5px 0 var(--ink)}
+.lane .hd{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:4px;padding-top:2px}
+.lane .nm{font-size:22px;font-weight:800}
+.lane .ct{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums}
+.lane .rl{font-size:15px;font-weight:700;color:var(--ink2);margin-bottom:8px}
+.it{display:grid;grid-template-columns:13px minmax(0,1fr) auto;gap:9px;align-items:center;min-height:31px;padding:2px 4px;border-bottom:1px solid var(--line);font-size:16px;cursor:pointer;border-radius:4px}
+.it .tx{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lane.human .it{font-size:17px;min-height:42px;padding:6px 4px}
+.lane.human .it .tx{white-space:normal;line-height:1.35}
+.it .pv{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;padding:1px 6px;border-radius:5px}
+.it .pv s{font-weight:600;text-decoration:none;margin-right:3px;opacity:.8}
+.it.chg .pv{background:var(--ink);color:var(--paper)}
+.it.moved{outline:4px solid var(--ink);outline-offset:-2px;background:var(--card);border-radius:6px}
+.it.moved .tx{white-space:normal;line-height:1.35}
+.it .mvl{grid-column:2 / 4;justify-self:start;font-size:15px;font-weight:800;background:var(--ink);color:var(--paper);border-radius:6px;padding:2px 10px;margin:2px 0 4px;white-space:nowrap}
+.it.pick{background:var(--pick)}
+.amb{display:inline-block;width:15px;height:15px;border-radius:50%;border:2.5px dashed var(--ink2);margin-right:7px;vertical-align:-2px;flex:none}
+.eng{display:flex;flex-direction:column;gap:8px}
+.eng button{border:2px solid var(--line);background:var(--card);font:inherit;font-size:18px;font-weight:800;padding:8px 12px 8px 40px;border-radius:12px;cursor:pointer;text-align:left;line-height:1.3;color:var(--ink2);position:relative}
+.eng button::before{content:"";position:absolute;left:14px;top:50%;width:16px;height:16px;margin-top:-8px;border-radius:50%;border:2px solid var(--faint)}
+.eng button small{display:block;font-size:14px;font-weight:700;color:var(--muted)}
+.eng button.on{border:3px solid var(--ink);color:var(--ink);padding:7px 11px 7px 39px}
+.eng button.on::before{border-color:var(--ink);background:radial-gradient(circle,var(--ink) 0 45%,transparent 50%)}
+#go{border:0;background:var(--ink);color:var(--paper);font:inherit;font-size:24px;font-weight:800;padding:13px;border-radius:12px;cursor:pointer}
+#go:disabled{opacity:.45;cursor:wait}
+.stat .k{font-size:17px;font-weight:700;color:var(--ink2)}
+.stat .v{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.15}
+.again{border-top:3px solid var(--ink);padding-top:10px;display:none}
+.again.on{display:block}
+.again .k{font-size:18px;font-weight:800;color:var(--ink);line-height:1.35}
+.again .big{font-size:20px;font-weight:800;margin-top:6px}
+.again .big b{display:block;font-size:60px;line-height:1.05;font-variant-numeric:tabular-nums}
+.again .r{font-size:18px;font-weight:700;margin-top:6px;color:var(--ink2)}
+.again .r b{font-size:22px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums}
+.rec{font-size:15px;font-weight:700;color:var(--muted);line-height:1.45;min-height:22px}
+.err{font-size:16px;font-weight:700;color:#c2261d}
+.sec{display:flex;gap:8px;align-items:flex-start;font-size:16px;font-weight:700;line-height:1.35;color:var(--ink)}
+.sec::before{content:"!";flex:none;width:20px;height:20px;border-radius:50%;border:2px solid var(--ink);display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:900;margin-top:1px}
+.sec.local::before{content:"✓"}
+
+@media (max-width:900px){
+  html,body{height:auto;overflow:auto;background:var(--paper)}
+  #stage{position:static;transform:none!important;width:auto;height:auto;padding:20px 16px 40px;display:flex;flex-direction:column;gap:18px}
+  .main{display:contents}
+  .side{position:static;width:auto;height:auto;gap:10px;order:1}
+  .head{order:0}.thr{order:2;margin-top:0}.legend{order:3;margin-top:0}.body{order:4;margin-top:0}
+  .head{height:auto;flex-wrap:wrap;gap:4px 12px}
+  h1{font-size:22px;white-space:normal}
+  .head .about{margin-left:0;font-size:15px}
+  .thr{font-size:17px;gap:10px}
+  .seg button{font-size:16px;padding:5px 10px}
+  .thr .hint{font-size:15px}
+  .legend{font-size:15px;gap:6px 14px}
+  .legend .pct{margin-left:0}
+  .guide{font-size:16px}
+  .list{grid-template-columns:1fr;font-size:16px}
+  .lanes{grid-template-columns:1fr;row-gap:22px;height:auto}
+  .lane{overflow:visible}
+  .eng{display:grid;grid-template-columns:1fr 1fr}
+  .eng button{font-size:16px;padding:8px 8px 8px 34px}
+  .eng button.on{padding:7px 7px 7px 33px}
+  .eng button::before{left:11px}
+  .eng button small{font-size:12px}
+  #go{font-size:20px;padding:11px}
+  .stat .v{font-size:24px}
+  .again .big b{font-size:44px}
+}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="main">
+    <div class="head"><h1>광고 문구 30개, LLM과 판정 모델에게 물어보기</h1><a class="about" id="about" href="https://github.com/wonbywondev/llm-vs-judge-model#readme">어떻게 쟀나 →</a></div>
+    <div class="thr">기준값 <span class="seg" id="thr"></span><span class="hint">확신이 기준값 이상이면 AI 판정대로, 낮으면 사람이 봅니다</span></div>
+    <div class="legend" id="legend"></div>
+    <div class="body" id="body"></div>
+  </div>
+  <div class="side">
+    <div class="eng" id="eng"></div>
+    <p class="sec" id="sec"></p>
+    <button id="go">판정</button>
+    <div class="stat"><div class="k">걸린 시간</div><div class="v" id="s-time">–</div></div>
+    <div class="again" id="again"><div class="k"><span id="a-eng"></span>에게<br>한 번 더 물었더니</div><div class="big">확신이 바뀐 문구<b><span id="a-num">0</span>개</b></div><div class="r">갈래가 바뀐 문구 <b id="a-lane">0</b>개</div></div>
+    <div class="rec" id="rec"></div>
+    <div class="err" id="err"></div>
+  </div>
+</div>
+<script>
+const LABEL={"쓸수있음":"쓸 수 있음","의약품오인":"의약품처럼 보임","효능단정":"효능을 단정함","범위벗어남":"화장품 범위를 벗어남"};
+const CLS={"쓸수있음":"k0","의약품오인":"k1","효능단정":"k2","범위벗어남":"k3"};
+const LANEN={"pass":"통과","human":"사람이 볼 것","fix":"고칠 것"};
+const ENGINES=[
+  {id:"luna",name:"Decisions API",sub:"판정 모델 · OpenAI",where:"문구가 OpenAI 서버로 갑니다",local:false},
+  {id:"llm",name:"LLM",sub:"확률을 글로 써 달라고 함 · OpenAI",where:"문구가 OpenAI 서버로 갑니다",local:false},
+  {id:"jev",name:"Jev",sub:"판정 모델 · TypeSafe",where:"문구가 TypeSafe 서버로 갑니다",local:false},
+  {id:"kanana",name:"kanana",sub:"판정 모델 · 카카오 · 노트북에서",where:"노트북에서 돌려 문구가 밖으로 나가지 않습니다",local:true},
+];
+const ENG=Object.fromEntries(ENGINES.map(e=>[e.id,e]));
+const THRS=[0.5,0.6,0.7,0.8,0.9];
+let items=[],recorded=null,live={},res={},prev={},engine="luna",thr=0.5,busy=false,pick=new Set(),recRun={};
+const $=id=>document.getElementById(id);
+const esc=t=>String(t).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+const pct=x=>Math.round(x*100);
+const secs=ms=>ms>=100000?Math.round(ms/1000)+"초":(ms/1000).toFixed(1)+"초";
+function fit(){const s=$("stage");if(innerWidth<=900){s.style.transform="";return}const k=Math.min(innerWidth/1600,innerHeight/900);s.style.transform="translate(-50%,-50%) scale("+k+")"}
+function laneOf(a,t){return pct(a.confidence)<pct(t)?"human":(a.choice==="쓸수있음"?"pass":"fix")}
+function renderEngines(){
+  $("eng").innerHTML=ENGINES.map(e=>`<button data-e="${e.id}" class="${e.id===engine?"on":""}">${e.name}<small>${e.sub}</small></button>`).join("");
+  $("eng").querySelectorAll("button").forEach(b=>b.onclick=()=>{if(busy)return;engine=b.dataset.e;$("err").textContent="";render()});
+  const e=ENG[engine];$("sec").textContent=e.where;$("sec").classList.toggle("local",e.local);
+}
+function recNote(r){
+  if(!r||!r.recorded)return r?"지금 실제로 물은 결과입니다":"";
+  const m=recorded.engines[r.engine];
+  let s=`미리 받아 둔 결과 · ${m.measured} 측정 · ${r.run}/${r.total}회차`;
+  if(r.total===1&&r.engine==="kanana")s+=`<br>30개를 한 번 쟀습니다. 앞 다섯 개를 다시 물었을 때 다섯 모두 확신이 같았습니다`;
+  return s;
+}
+function render(){
+  renderEngines();
+  $("thr").innerHTML=THRS.map(t=>`<button class="${t===thr?"on":""}" data-t="${t}">${pct(t)}%</button>`).join("");
+  $("thr").querySelectorAll("button").forEach(b=>b.onclick=()=>{thr=+b.dataset.t;render()});
+  const r=res[engine],p=prev[engine];
+  $("rec").innerHTML=busy?"":recNote(r);
+  if(!r||busy){
+    const guide=busy?`<div class="wait">${engine==="llm"?"판정 중 · LLM이 문구마다 네 확률을 글로 써서 돌려주는 중입니다":"판정 중 · 판정 모델이 문구마다 확률을 돌려주는 중입니다"}</div>`
+      :`<p class="guide">엔진을 고르고 「판정」을 누르면 30개가 세 갈래(통과 · 사람이 볼 것 · 고칠 것)로 나뉩니다. 같은 엔진으로 한 번 더 누르면 답이 얼마나 흔들리는지 보입니다.</p>`;
+    $("body").innerHTML=guide+`<div class="list" style="${busy?"opacity:.55":""}">`+
+      items.map((it,k)=>`<div><span class="n">${k+1}</span>${it.label==="애매"?'<span class="amb" title="사람이 봐도 갈리는 문구"></span>':""}${esc(it.text)}</div>`).join("")+`</div>`;
+    if(!busy)$("s-time").textContent="–";
+    $("again").classList.remove("on");
+    return;
+  }
+  const L={pass:[],human:[],fix:[]};
+  const pm=p?Object.fromEntries(p.rows.map(x=>[x.id,x])):null;
+  let nNum=0,nLane=0;
+  r.rows.forEach(a=>{
+    const it=items.find(i=>i.id===a.id),ln=laneOf(a,thr);
+    let chg=false,moved=false,was="",from="";
+    if(pm){const b=pm[a.id];if(pct(b.confidence)!==pct(a.confidence)){chg=true;nNum++;was=pct(b.confidence)}if(laneOf(b,thr)!==ln){moved=true;nLane++;from=laneOf(b,thr)}}
+    L[ln].push({a,it,chg,moved,was,from,ln});
+  });
+  const cell=x=>`<div class="it ${x.chg?"chg":""} ${x.moved?"moved":""} ${pick.has(x.a.id)?"pick":""}" data-id="${x.a.id}" title="${esc(LABEL[x.a.choice]||x.a.choice)}"><span class="dot ${CLS[x.a.choice]||"k0"}"></span><span class="tx">${x.it.label==="애매"?'<span class="amb" title="사람이 봐도 갈리는 문구"></span>':""}${esc(x.it.text)}</span><span class="pv">${x.chg?`<s>${x.was}→</s>`:""}${pct(x.a.confidence)}%</span>${x.moved?`<span class="mvl">갈래 바뀜 · ${LANEN[x.from]} → ${LANEN[x.ln]}</span>`:""}</div>`;
+  const lane=(k,nm,rl,cls)=>`<div class="lane ${cls}"><div class="hd"><span class="nm">${nm}</span><span class="ct">${L[k].length}개</span></div><div class="rl">${rl}</div>${L[k].sort((x,y)=>y.a.confidence-x.a.confidence).map(cell).join("")}</div>`;
+  $("body").innerHTML=`<div class="lanes">${lane("pass","통과",`고른 답이 "쓸 수 있음", 확신 ${pct(thr)}% 이상`,"")}${lane("human","사람이 볼 것",`확신이 ${pct(thr)}%보다 낮음`,"human")}${lane("fix","고칠 것",`고른 답이 문제 선택지, 확신 ${pct(thr)}% 이상`,"")}</div>`;
+  $("body").querySelectorAll(".it").forEach(el=>el.onclick=()=>{const id=el.dataset.id;pick.has(id)?pick.delete(id):pick.add(id);render()});
+  $("s-time").textContent=secs(r.elapsed_ms);
+  $("again").classList.toggle("on",!!p);
+  $("a-eng").textContent=ENG[engine].name;
+  $("a-num").textContent=nNum;$("a-lane").textContent=nLane;
+}
+function accept(r){
+  const runs=recorded&&recorded.runs[r.engine];
+  const single=r.recorded&&runs&&runs.length===1;
+  if(res[r.engine]&&!single)prev[r.engine]=res[r.engine];
+  res[r.engine]=r;
+}
+function fromRecorded(e){
+  const runs=recorded.runs[e];recRun[e]=(recRun[e]||0)%runs.length+1;
+  const run=runs[recRun[e]-1];
+  return {engine:e,recorded:true,run:recRun[e],total:runs.length,elapsed_ms:run.wall_ms,
+    rows:items.map(it=>({id:it.id,...run.rows[it.id]}))};
+}
+async function judge(){
+  if(busy)return;$("err").textContent="";
+  if(!live[engine]){accept(fromRecorded(engine));render();return}
+  busy=true;$("go").disabled=true;render();
+  const t0=Date.now();const tick=setInterval(()=>$("s-time").textContent=((Date.now()-t0)/1000).toFixed(1)+"초",100);
+  try{const r=await(await fetch("api/judge",{method:"POST",body:JSON.stringify({engine})})).json();
+    if(r.error)$("err").textContent="판정 실패: "+r.error;else accept(r)}
+  catch(e){$("err").textContent="판정 실패: "+e}
+  clearInterval(tick);busy=false;$("go").disabled=false;render();
+}
+$("go").onclick=judge;
+addEventListener("resize",fit);fit();
+Promise.all([fetch("data/phrases.json").then(r=>r.json()),fetch("data/recorded.json").then(r=>r.json())]).then(([d,rec])=>{
+  items=d.items;recorded=rec;
+  $("legend").innerHTML=d.choices.map(([v])=>`<span><span class="dot ${CLS[v]}"></span>${LABEL[v]}</span>`).join("")+
+    `<span><span class="amb"></span>사람이 봐도 갈리는 문구</span><span class="pct">오른쪽 숫자는 확신(가장 큰 확률 − 나머지 셋의 평균)</span>`;
+  render();
+  return fetch("api/status").then(r=>r.ok?r.json():null).then(s=>{if(s&&s.live){live={luna:true,llm:true};render()}}).catch(()=>{});
+}).catch(e=>{$("err").textContent="자료를 읽지 못했습니다: "+e});
+</script>
+</body>
+</html>
